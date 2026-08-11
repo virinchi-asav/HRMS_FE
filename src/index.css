@@ -1,0 +1,72 @@
+body {
+  margin: 0;
+  font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+/* Sidebar: slim, unobtrusive scrollbar + a clearer active/hover state than plain
+   bg-primary, since the flat fill was hard to distinguish from a hover at a glance. */
+.hrms-sidebar-nav {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.hrms-sidebar-nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.hrms-sidebar-nav::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+}
+
+.hrms-nav-link {
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.hrms-nav-link:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #fff !important;
+}
+
+.hrms-nav-link.active {
+  box-shadow: inset 3px 0 0 #fff;
+}
+
+/* Any page's action-button row: wrap instead of forcing an overlap/overflow when there
+   isn't room for every button on one line (narrower viewports, long labels, more buttons
+   added over time). */
+.btn-toolbar,
+.page-actions {
+  flex-wrap: wrap;
+  row-gap: 0.5rem;
+}
+
+/* Bootstrap's .table-responsive already scrolls internally when a table is wide - this
+   just keeps that scrollbar from being the full-width, always-visible default so it
+   doesn't read as "broken" on pages where the table rarely overflows. */
+.table-responsive {
+  scrollbar-width: thin;
+}
+
+/* On phone-width screens the sidebar's normal 230px (expanded) width, on top of any
+   page's own minimum content width, was wide enough to force page-level horizontal
+   scroll on every single HRMS screen. Force it to the icon-only "collapsed" width
+   there regardless of the user's manual collapse toggle, and hide the labels that
+   would otherwise overflow a 70px column. */
+@media (max-width: 767.98px) {
+  .hrms-sidebar {
+    width: 70px !important;
+  }
+
+  .hrms-sidebar .hrms-sidebar-label {
+    display: none !important;
+  }
+}
