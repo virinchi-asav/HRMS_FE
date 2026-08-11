@@ -1,0 +1,26 @@
+\
+# Render Blueprint for the HRMS frontend (Vite + React static site).
+#
+# Deploy: Render Dashboard -> New -> Blueprint -> connect this repo (HRMS_FE) -> Apply.
+#
+# VITE_API_BASE_URL is baked into the JS bundle at BUILD time (Vite env vars aren't
+# readable at runtime in a static site) - set it to the backend's Render URL, e.g.
+# https://hrms-backend.onrender.com, *before* the first build/deploy. Changing it later
+# requires a rebuild (a manual "Clear build cache & deploy" on Render), not just a
+# restart.
+
+services:
+  - type: web
+    name: hrms-frontend
+    runtime: static
+    buildCommand: "npm install && npm run build"
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+    routes:
+      # SPA fallback: react-router-dom handles routing client-side, so every path
+      # needs to resolve to index.html rather than 404ing on a hard refresh/deep link.
+      - type: rewrite
+        source: /*
+        destination: /index.html
