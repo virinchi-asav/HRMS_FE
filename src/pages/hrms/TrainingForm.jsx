@@ -10,7 +10,7 @@ const EMPTY_FORM = {
   topic: "",
   description: "",
   account_id: "",
-  trainer_id: "",
+  trainer_ids: [],
   trainee_ids: [],
   bu_head_id: "",
   start_date: "",
@@ -23,12 +23,11 @@ export default function TrainingForm() {
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY_FORM);
   const [traineeSearch, setTraineeSearch] = useState("");
-  const [trainerQuery, setTrainerQuery] = useState("");
-  const [trainerDropdownOpen, setTrainerDropdownOpen] = useState(false);
+  const [trainerSearch, setTrainerSearch] = useState("");
   const [error, setError] = useState(null);
 
   const { data: accounts } = useQuery({ queryKey: ["kms-accounts"], queryFn: accountsApi.listAccounts });
-  // Trainer options always come from the full Team Member list - the Trainer isn't
+  // Trainer options always come from the full Team Member list - Trainers aren't
   // tied to an Account Type, only Trainees are narrowed by it (see `trainees` below).
   const { data: teamMembers } = useQuery({
     queryKey: ["hrms-users", "team-member"],
@@ -62,8 +61,15 @@ export default function TrainingForm() {
     }));
   }
 
+  function toggleTrainer(id) {
+    setForm((f) => ({
+      ...f,
+      trainer_ids: f.trainer_ids.includes(id) ? f.trainer_ids.filter((t) => t !== id) : [...f.trainer_ids, id],
+    }));
+  }
+
   const visibleTraineeIds = (trainees?.content || [])
-    .filter((u) => String(u.id) !== String(form.trainer_id))
+    .filter((u) => !form.trainer_ids.includes(u.id))
     .map((u) => u.id);
   const allVisibleTraineesSelected =
     visibleTraineeIds.length > 0 && visibleTraineeIds.every((id) => form.trainee_ids.includes(id));
@@ -82,7 +88,7 @@ export default function TrainingForm() {
       trainingApi.createTraining({
         ...form,
         account_id: form.account_id ? Number(form.account_id) : null,
-        trainer_id: Number(form.trainer_id),
+        trainer_ids: form.trainer_ids.map(Number),
         bu_head_id: Number(form.bu_head_id),
         assessment_given_by: form.has_assessment ? form.assessment_given_by : null,
       }),
@@ -93,29 +99,17 @@ export default function TrainingForm() {
   function handleSubmit(e) {
     e.preventDefault();
     setError(null);
-    if (!form.trainer_id) {
-      setError("Please search for and select a Trainer.");
+    if (form.trainer_ids.length === 0) {
+      setError("Please select at least one Trainer.");
       return;
     }
     saveMutation.mutate();
   }
 
   const trainerOptions = (teamMembers?.content || []).filter((u) => !form.trainee_ids.includes(u.id));
-  const filteredTrainerOptions = trainerQuery
-    ? trainerOptions.filter((u) => u.name.toLowerCase().includes(trainerQuery.toLowerCase()))
+  const filteredTrainerOptions = trainerSearch
+    ? trainerOptions.filter((u) => u.name.toLowerCase().includes(trainerSearch.toLowerCase()))
     : trainerOptions;
-
-  function handleTrainerQueryChange(value) {
-    setTrainerQuery(value);
-    setTrainerDropdownOpen(true);
-    if (form.trainer_id) set("trainer_id", "");
-  }
-
-  function selectTrainer(u) {
-    set("trainer_id", u.id);
-    setTrainerQuery(u.name);
-    setTrainerDropdownOpen(false);
-  }
 
   return (
     <div style={{ maxWidth: 720 }}>
@@ -199,40 +193,36 @@ export default function TrainingForm() {
               </div>
             </div>
             <div className="mb-3">
-              <label className="form-label">Trainer</label>
-              <div className="position-relative">
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Search a Team Member by name..."
-                  value={trainerQuery}
-                  onChange={(e) => handleTrainerQueryChange(e.target.value)}
-                  onFocus={() => setTrainerDropdownOpen(true)}
-                  onBlur={() => setTrainerDropdownOpen(false)}
-                />
-                {trainerDropdownOpen && (
-                  <div
-                    className="dropdown-menu d-block w-100 shadow-sm"
-                    style={{ maxHeight: 200, overflowY: "auto" }}
-                  >
-                    {filteredTrainerOptions.map((u) => (
-                      <button
-                        type="button"
-                        key={u.id}
-                        className={`dropdown-item ${String(u.id) === String(form.trainer_id) ? "active" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => selectTrainer(u)}
-                      >
-                        {u.name}
-                      </button>
-                    ))}
-                    {filteredTrainerOptions.length === 0 && (
-                      <span className="dropdown-item-text text-muted small">No matching Team Members.</span>
-                    )}
+              <label className="form-label">Trainers</label>
+              <input
+                className="form-control form-control-sm mb-2"
+                placeholder="Search Team Members by name..."
+                value={trainerSearch}
+                onChange={(e) => setTrainerSearch(e.target.value)}
+              />
+              <div className="border rounded p-2" style={{ maxHeight: 200, overflowY: "auto" }}>
+                {filteredTrainerOptions.map((u) => (
+                  <div className="form-check" key={u.id}>
+                    <input
+                      type="checkbox"
+                      className="form-check-input"
+                      id={`trainer-${u.id}`}
+                      checked={form.trainer_ids.includes(u.id)}
+                      onChange={() => toggleTrainer(u.id)}
+                    />
+                    <label className="form-check-label" htmlFor={`trainer-${u.id}`}>
+                      {u.name}
+                    </label>
                   </div>
+                ))}
+                {filteredTrainerOptions.length === 0 && (
+                  <p className="text-muted small mb-0">No matching Team Members.</p>
                 )}
               </div>
-              <div className="form-text">Only Team Members can be a Trainer.</div>
+              <div className="form-text">
+                {form.trainer_ids.length} trainer(s) selected. At least one Trainer is required. Only Team Members
+                can be a Trainer.
+              </div>
             </div>
             <div className="mb-3">
               <div className="d-flex justify-content-between align-items-center">
@@ -254,7 +244,7 @@ export default function TrainingForm() {
               />
               <div className="border rounded p-2" style={{ maxHeight: 200, overflowY: "auto" }}>
                 {trainees?.content
-                  ?.filter((u) => String(u.id) !== String(form.trainer_id))
+                  ?.filter((u) => !form.trainer_ids.includes(u.id))
                   .map((u) => (
                     <div className="form-check" key={u.id}>
                       <input
@@ -310,7 +300,7 @@ export default function TrainingForm() {
             <button
               className="btn btn-primary"
               type="submit"
-              disabled={saveMutation.isPending || form.trainee_ids.length === 0}
+              disabled={saveMutation.isPending || form.trainee_ids.length === 0 || form.trainer_ids.length === 0}
             >
               {saveMutation.isPending ? "Creating..." : "Create Training"}
             </button>

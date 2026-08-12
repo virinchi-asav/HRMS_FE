@@ -39,6 +39,9 @@ export default function TrainingDetail() {
   const [materialLinkUrl, setMaterialLinkUrl] = useState("");
   const [materialFile, setMaterialFile] = useState(null);
   const [materialError, setMaterialError] = useState(null);
+  const [recordingTitle, setRecordingTitle] = useState("");
+  const [recordingLinkUrl, setRecordingLinkUrl] = useState("");
+  const [recordingError, setRecordingError] = useState(null);
 
   const { data: training, isLoading } = useQuery({
     queryKey: ["training", id],
@@ -80,6 +83,11 @@ export default function TrainingDetail() {
   const { data: certificates } = useQuery({
     queryKey: ["training", id, "certificates"],
     queryFn: () => certificatesApi.listCertificates(id),
+    enabled: !!training,
+  });
+  const { data: recordings } = useQuery({
+    queryKey: ["training", id, "recordings"],
+    queryFn: () => trainingApi.listRecordings(id),
     enabled: !!training,
   });
 
@@ -141,10 +149,30 @@ export default function TrainingDetail() {
     onError: (err) => setMaterialError(err.response?.data?.detail || "Could not add this material."),
   });
 
+  function resetRecordingForm() {
+    setRecordingTitle("");
+    setRecordingLinkUrl("");
+  }
+
+  const addRecordingMutation = useMutation({
+    mutationFn: () => trainingApi.addRecording(id, recordingTitle, recordingLinkUrl),
+    onSuccess: () => {
+      resetRecordingForm();
+      queryClient.invalidateQueries({ queryKey: ["training", id, "recordings"] });
+    },
+    onError: (err) => setRecordingError(err.response?.data?.detail || "Could not add this recording."),
+  });
+
+  const deleteRecordingMutation = useMutation({
+    mutationFn: (recordingId) => trainingApi.deleteRecording(id, recordingId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["training", id, "recordings"] }),
+  });
+
   if (isLoading) return <PageSpinner />;
   if (!training) return <p className="text-muted">Training not found.</p>;
 
-  const isTrainer = training.trainer_id === user.id;
+  const isTrainer = training.trainers.some((t) => t.id === user.id);
+  const canManageRecordings = isAdminOrHr || isTrainer;
   const isTrainee = training.trainees.some((t) => t.id === user.id);
   const isBuHead = training.bu_head_id === user.id;
   const canDiscuss = isTrainer || isTrainee;
@@ -201,8 +229,8 @@ export default function TrainingDetail() {
             <div>{training.account || "-"}</div>
           </div>
           <div className="col-md-4">
-            <div className="text-muted small">Trainer</div>
-            <div>{training.trainer_name}</div>
+            <div className="text-muted small">Trainer(s)</div>
+            <div>{training.trainers.map((t) => t.name).join(", ")}</div>
           </div>
           <div className="col-md-4">
             <div className="text-muted small">BU Head</div>
@@ -222,6 +250,73 @@ export default function TrainingDetail() {
             <div className="text-muted small">Trainees</div>
             <div>{training.trainees.map((t) => t.name).join(", ")}</div>
           </div>
+        </div>
+      </div>
+
+      <div className="card shadow-sm mb-3">
+        <div className="card-body">
+          <h6 className="mb-3">Recordings</h6>
+          {recordingError && <div className="alert alert-danger py-2">{recordingError}</div>}
+          <ul className="list-unstyled mb-3">
+            {recordings?.map((r) => (
+              <li key={r.id} className="d-flex align-items-center gap-2 mb-2">
+                <i className="bi bi-camera-video" />
+                <a href={r.link_url} target="_blank" rel="noreferrer">
+                  {r.title || r.link_url}
+                </a>
+                <span className="text-muted small">
+                  added by {r.added_by_name}
+                  {r.created_at ? ` · ${new Date(r.created_at).toLocaleDateString()}` : ""}
+                </span>
+                {(isAdminOrHr || r.added_by === user.id) && (
+                  <button
+                    className="btn btn-sm btn-link text-danger p-0"
+                    disabled={deleteRecordingMutation.isPending}
+                    onClick={() => deleteRecordingMutation.mutate(r.id)}
+                  >
+                    Remove
+                  </button>
+                )}
+              </li>
+            ))}
+            {recordings?.length === 0 && <p className="text-muted small mb-0">No recordings added yet.</p>}
+          </ul>
+
+          {canManageRecordings && (
+            <div className="border-top pt-3">
+              <div className="row g-2">
+                <div className="col-md-4">
+                  <input
+                    className="form-control form-control-sm"
+                    placeholder="Title (e.g. Day 1 session)"
+                    value={recordingTitle}
+                    onChange={(e) => setRecordingTitle(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-5">
+                  <input
+                    className="form-control form-control-sm"
+                    placeholder="SharePoint link..."
+                    value={recordingLinkUrl}
+                    onChange={(e) => setRecordingLinkUrl(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-3">
+                  <button
+                    className="btn btn-primary btn-sm w-100"
+                    disabled={addRecordingMutation.isPending || !recordingLinkUrl.trim()}
+                    onClick={() => {
+                      setRecordingError(null);
+                      addRecordingMutation.mutate();
+                    }}
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
+              <div className="form-text">Addable by HR/Admin or any of this training's Trainers.</div>
+            </div>
+          )}
         </div>
       </div>
 

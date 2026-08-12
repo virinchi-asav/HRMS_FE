@@ -71,7 +71,7 @@ export default function TrainingList() {
                   <tr>
                     <th>Topic</th>
                     <th>Account</th>
-                    <th>Trainer</th>
+                    <th>Trainer(s)</th>
                     <th>BU Head</th>
                     <th>Trainees</th>
                     <th>Dates</th>
@@ -84,7 +84,7 @@ export default function TrainingList() {
                     <tr key={t.id}>
                       <td>{t.topic}</td>
                       <td>{t.account || "-"}</td>
-                      <td>{t.trainer_name}</td>
+                      <td>{t.trainer_names?.join(", ") || t.trainer_name}</td>
                       <td>{t.bu_head_name}</td>
                       <td>{t.trainee_count}</td>
                       <td>

@@ -13,6 +13,14 @@ export const rejectTraining = (id, reason) =>
 
 export const completeTraining = (id) => apiClient.post(`/api/hrms/training/${id}/complete`).then((r) => r.data);
 
+export const listRecordings = (id) => apiClient.get(`/api/hrms/training/${id}/recordings`).then((r) => r.data);
+
+export const addRecording = (id, title, linkUrl) =>
+  apiClient.post(`/api/hrms/training/${id}/recordings`, { title, link_url: linkUrl }).then((r) => r.data);
+
+export const deleteRecording = (id, recordingId) =>
+  apiClient.delete(`/api/hrms/training/${id}/recordings/${recordingId}`).then((r) => r.data);
+
 export const listDayEntries = (id) => apiClient.get(`/api/hrms/training/${id}/day-entries`).then((r) => r.data);
 
 export const addDayEntry = (id, data) =>
